@@ -7,17 +7,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -q SamaaOpener.zip
+      - name: unzip latest zip
+        run: |
+          Z=$(ls -1 SamaaOpener*.zip 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$Z" ]; then
+            echo "unzipping $Z"
+            rm -rf app build.gradle settings.gradle gradle.properties
+            unzip -o "$Z" -x '.github/*'
+          fi
+          test -f app/build.gradle
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.7 }
       - run: gradle assembleDebug
-        working-directory: SamaaOpener
-      - run: cp SamaaOpener/app/build/outputs/apk/debug/app-debug.apk samaa-opener.apk
-      - uses: softprops/action-gh-release@v2
+      - run: cp app/build/outputs/apk/debug/app-debug.apk samaa-opener.apk
+      - uses: actions/upload-artifact@v4
         with:
-          tag_name: v1
-          name: Samaa Opener
-          files: samaa-opener.apk
-          make_latest: true
+          name: SamaaOpener-apk
+          path: samaa-opener.apk
+      - name: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" samaa-opener.apk \
+            --title "SamaaOpener build ${{ github.run_number }}" --notes "APK" --latest
